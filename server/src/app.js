@@ -13,8 +13,9 @@ app.get('/api/health', (req, res) => {
   res.json({ success: true, message: 'DepScope API is running' });
 });
 
+app.use('/api/auth', require('./routes/authRoutes'));
+
 // TODO (build with Code0):
-// app.use('/api/auth', require('./routes/authRoutes'));
 // app.use('/api/projects', require('./routes/projectRoutes'));
 // app.use('/api/scans', require('./routes/scanRoutes'));
 
