@@ -6,7 +6,7 @@ Repositories: aviraldimri/depscope
 ## Tasks
 
 - [x] Scoring fix for unmatched ranges
-- [ ] Project controller and routes
+- [x] Project controller and routes
 - [ ] Scan controller and routes
 - [ ] Tests
 - [ ] Security review

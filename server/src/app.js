@@ -15,9 +15,8 @@ app.get('/api/health', (req, res) => {
 
 app.use('/api/auth', require('./routes/authRoutes'));
 
-// TODO (build with Code0):
-// app.use('/api/projects', require('./routes/projectRoutes'));
-// app.use('/api/scans', require('./routes/scanRoutes'));
+app.use('/api/projects', require('./routes/projectRoutes'));
+// TODO: app.use('/api/scans', require('./routes/scanRoutes'));
 
 app.use(notFound);
 app.use(errorHandler);
