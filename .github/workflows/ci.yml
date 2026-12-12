@@ -1,0 +1,46 @@
+name: CI
+
+# Run on every push and pull request to main
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      # Check out the repository
+      - uses: actions/checkout@v4
+
+      # Install Node 20 and cache npm downloads, keyed on both lockfiles
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: |
+            server/package-lock.json
+            client/package-lock.json
+
+      # Install server dependencies exactly as locked
+      - name: Install server deps
+        run: npm ci
+        working-directory: server
+
+      # Run the server test suite with a dummy JWT secret
+      - name: Test server
+        run: npm test
+        working-directory: server
+        env:
+          JWT_SECRET: test-secret
+
+      # Install client dependencies exactly as locked
+      - name: Install client deps
+        run: npm ci
+        working-directory: client
+
+      # Build the client to catch compile errors
+      - name: Build client
+        run: npm run build
+        working-directory: client
