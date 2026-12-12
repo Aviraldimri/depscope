@@ -58,10 +58,17 @@ function getInstallCommand(row) {
   return `npm install ${devFlag}${row.name}@latest`;
 }
 
-// The worst few checked dependencies (lowest score first) that aren't already perfect.
+// Update types where upgrading actually moves you to a newer version.
+const UPGRADABLE = ['patch', 'minor', 'major'];
+
+// The worst few checked dependencies (lowest score first) that the user can act on:
+// ones with a newer version to upgrade to, or deprecated ones that need replacing.
+// A package that's already on its latest version but lost points only for being old
+// (no release in a year) is left out: there's nothing to install.
 function getFixFirst(rows) {
   return rows
     .filter((row) => row.status === 'ok' && row.score < 100)
+    .filter((row) => UPGRADABLE.includes(row.updateType) || row.deprecated)
     .sort((a, b) => a.score - b.score)
     .slice(0, FIX_FIRST_LIMIT)
     .map((row) => ({
@@ -70,7 +77,8 @@ function getFixFirst(rows) {
       latestVersion: row.latestVersion,
       updateType: row.updateType,
       deprecationMessage: row.deprecationMessage,
-      command: getInstallCommand(row),
+      // Deprecated and already on latest: installing @latest wouldn't help, so no command.
+      command: UPGRADABLE.includes(row.updateType) ? getInstallCommand(row) : null,
     }));
 }
 

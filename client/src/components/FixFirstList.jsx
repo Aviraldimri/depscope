@@ -6,7 +6,7 @@ const RISK_TEXT = {
   patch: 'Safe: bug fixes only',
   minor: 'Low risk: new features, should be compatible',
   major: 'Breaking changes possible: read the changelog',
-  none: 'Already on the latest version',
+  none: 'No newer version: look for a replacement package',
   unknown: 'Unknown',
 };
 
@@ -32,10 +32,13 @@ export default function FixFirstList({ items }) {
               <div className="small field-error">Deprecated: {item.deprecationMessage}</div>
             )}
           </div>
-          <div className="btn-row" style={{ alignItems: 'center' }}>
-            <code className="command">{item.command}</code>
-            <CopyButton text={item.command} />
-          </div>
+          {/* No command when there's nothing newer to install (deprecated on its latest version). */}
+          {item.command && (
+            <div className="btn-row" style={{ alignItems: 'center' }}>
+              <code className="command">{item.command}</code>
+              <CopyButton text={item.command} />
+            </div>
+          )}
         </li>
       ))}
     </ol>

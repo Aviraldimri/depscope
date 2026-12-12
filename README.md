@@ -4,9 +4,13 @@
 
 **Dependency health tracking for Node.js projects.** Paste a `package.json` and DepScope checks every dependency against the npm registry, scores its health, tells you what to fix first, and tracks the score over time.
 
-Built with the MERN stack (MongoDB, Express, React, Node.js) using the Code0 VS Code extension.
+Built with the MERN stack (MongoDB, Express, React, Node.js) using the Code0 VS Code extension, as the technical assessment for the Software Developer Intern role at Frigga Cloud.
 
 ![Project page](docs/screenshots/project.png)
+
+## Why I built this
+
+Every Node.js project I've worked on has the same quiet problem: dependencies drift out of date and nobody notices until something breaks. It even happened while building this one: `npm install` on the client warned that recharts 2.x is no longer maintained and reported 4 vulnerabilities. I wanted one place that tells me how far behind a project is, what to fix first, and whether it's getting better over time. DepScope is that tool.
 
 ## The problem
 
@@ -60,6 +64,25 @@ Grades: **A** ≥ 90, **B** ≥ 75, **C** ≥ 60, **D** ≥ 40, **F** below 40.
 - Dependency table with filters: All / Major / Deprecated / Stale / Skipped
 - Score history line chart
 - Loading, empty and error states throughout; responsive layout
+
+## User workflows
+
+1. **Sign up / log in**: register with name, email and password; the app keeps you logged in with a JWT.
+2. **Create a project**: one project per app or repository (name, optional description and repo link).
+3. **Scan it**: paste or upload `package.json` and press Scan. Results appear in a couple of seconds.
+4. **Act on it**: read the grade, copy the commands from the Fix-first list, filter the table to see majors, deprecated or stale packages.
+5. **Re-scan later**: after upgrading, scan again; the history chart shows whether the score went up.
+6. **Manage projects**: rename, edit or delete projects from the dashboard (deleting also removes their scans).
+
+## Validation and error handling
+
+- **One error format everywhere**: every error goes through a central `errorHandler` and comes back as `{ success: false, message, errors? }`, so the frontend can always show a readable message.
+- **Input validation**: required fields, email format, password length (8–72 bytes), URL format for repo links, and string-only fields so query operators like `{ "$ne": null }` can't reach MongoDB.
+- **package.json checks**: invalid JSON, JSON that isn't an object, no dependencies, and more than 200 dependencies all return a clear 400.
+- **Registry failures don't break a scan**: a timeout, a 404 or a range that matches no published version marks only that dependency as an error.
+- **Ownership**: another user's project or scan returns 404, the same as one that doesn't exist.
+- **Status codes**: 400 invalid input, 401 not logged in or bad token, 404 not found, 409 duplicate (email or project name), 500 unexpected.
+- **Frontend**: forms validate before sending, and every page has loading, empty and error states.
 
 ## Tech stack
 
@@ -159,34 +182,110 @@ Notes for `MONGO_URI`:
 - Add your IP address in Atlas → Network Access.
 - If you see `querySrv ECONNREFUSED`, your DNS is refusing SRV lookups; the server uses public DNS by default, and you can change it with `DNS_SERVERS` in `.env`.
 
-## Running tests
+## Testing and debugging
 
 ```bash
 cd server
 npm test
 ```
 
-Test suites cover auth, the package.json parser, the registry client (with a mocked `fetch`), every scoring rule, and the project and scan routes (with the registry mocked). They use an in-memory MongoDB, so no database or network is needed. GitHub Actions runs them, plus a client build, on every push.
+**Automated tests: 140 tests in 7 suites, all passing** (locally and in GitHub Actions on every push):
+
+| Suite | What it checks |
+|---|---|
+| `auth.test.js` | register, login, `/me`, duplicate email, wrong password, missing/expired/forged tokens |
+| `parsePackageJson.test.js` | invalid JSON, empty files, skip rules (`git+`, `file:`, `workspace:`, URLs), dependency limit |
+| `registryClient.test.js` | cache hits and misses, scoped names, 404s, timeouts, one failure not stopping a batch (mocked `fetch`) |
+| `scoring.test.js` | every penalty rule, deprecation, grade boundaries, weighted project score |
+| `projects.test.js` | CRUD, ownership (another user gets 404), editable-field whitelist, cascade delete |
+| `scans.test.js` | full scan flow with the registry mocked, fix-first list (including what's left out of it), history, scan access rules |
+| `health.test.js` | health route and 404 format |
+
+The tests use an in-memory MongoDB and a mocked registry, so they need no database or network.
+
+**Manual end-to-end check** against MongoDB Atlas and the real npm registry, with a sample `package.json` (express 4, request, semver, lodash 4.17.0, left-pad `*`, @types/node 18, a `file:` dependency and jest):
+
+- Register → 201, same email again → 409, wrong password → 401, no token → 401
+- Scan → 201, grade **D (42/100)**: express and jest flagged as one major behind, @types/node eight majors behind, `request` and `left-pad` flagged as deprecated, the `file:` dependency skipped with a reason
+- A range matching no published version (`^99.0.0`) → reported as an error, not scored
+- Second scan of the same file: **~1.9 s → ~0.5 s** thanks to the MongoDB cache
+- Invalid JSON → 400 with a readable message; deleting the project → its scans return 404
+
+**Bugs found and fixed along the way:**
+
+- A version range that matched no published version scored a perfect 100 (nothing was being subtracted). It's now reported as an error and left out of the average.
+- The fix-first list included packages that were already on their latest version and had only lost points for being old (for example `bcryptjs`), along with a pointless `npm install ...@latest` command. Found while scanning DepScope's own server; the list now shows only packages with a newer version or that are deprecated, and a deprecated package that has nothing newer gets a "find a replacement" note with no command.
+- A scan where every dependency was skipped or failed would have failed to save, because the Scan model requires a score. It now returns a clear 400 instead.
+- `querySrv ECONNREFUSED` when connecting to Atlas: my ISP's DNS refused SRV lookups from Node on Windows. The server now uses public DNS servers (configurable with `DNS_SERVERS`).
+- `bad auth` / `querySrv ENOTFOUND`: my database password contained `@`, which breaks a connection string. Fixed by URL-encoding it.
+- Connection timeouts on a mobile hotspot: carrier-grade NAT changes the public IP between connections, so a single-IP allowlist in Atlas kept blocking me.
 
 ## Screenshots
 
-These were taken with sample scan data.
+All screenshots are from the app running locally against MongoDB Atlas and the live npm registry, scanning DepScope's own `package.json` files.
 
-| Landing page | Dashboard |
-|---|---|
-| ![Landing page](docs/screenshots/landing.png) | ![Dashboard](docs/screenshots/dashboard.png) |
+**Landing page**
+
+![Landing page](docs/screenshots/landing.png)
+
+**Dashboard**: each project shows its latest grade and score
+
+![Dashboard](docs/screenshots/dashboard.png)
+
+**Scan results**: grade, score and summary counts for the server's dependencies
+
+![Scan results](docs/screenshots/project.png)
+
+**Fix-first list**: the upgrades that matter most, with copyable install commands (`-D` for dev dependencies)
+
+![Fix-first list](docs/screenshots/fix-first.png)
+
+**Dependency table**: resolved vs latest version, update type, score and notes, with filters
+
+![Dependency table](docs/screenshots/dependency-table.png)
+
+**Score history**: the frontend scored C (64) before upgrading its dependencies and A (93) after
+
+![Score history](docs/screenshots/score-history.png)
+
+**Validation**: invalid input gets a clear message instead of a crash
+
+![Validation error](docs/screenshots/validation-error.png)
 
 ## AI development experience (Code0)
 
-I built DepScope with the **Code0** VS Code extension, running the Claude agent, with "asks first" turned on, so Code0 wrote a plan for every task and nothing was built until I had read and approved it. I split the project into small phases (models, auth, parser, registry and scoring, API, frontend, CI) and reviewed, tested and committed each one before moving on.
+I built DepScope with the **Code0** VS Code extension (Code-Zero agent, Claude as the provider) with "asks first" turned on. For every task Code0 first wrote a plan, and nothing was built until I had read and approved it. That turned out to be the most useful part: reading the plan before any code existed made me think about the design, and more than once the plan made me ask a "why" question before approving.
 
-Five tasks where Code0 helped, and what I verified myself:
+I split the project into small phases (models, auth, parser, registry and scoring, API, frontend, CI) and tested and committed each one before starting the next. I also asked Code0 to keep the code simple and explain each file in a few bullet points, so I could follow and defend every part of it.
 
-1. **Data models and auth.** Code0 designed the Mongoose models and the JWT flow. I checked that the unique index is on user + name, asked why scan results are embedded rather than stored separately (they are always read together with their scan), and confirmed with tests and manual requests that the password hash is never returned.
-2. **package.json parser.** Code0 wrote the parser and its tests. I checked the edge cases: non-object JSON such as `[]`, empty dependency lists, and non-npm sources like `git+` and `file:`.
-3. **npm registry client and scoring engine.** Code0 implemented caching, timeouts and batched lookups, plus the scoring formula. While reviewing the results I found that a range matching no published version was scoring a perfect 100, and had it reported as an error instead.
-4. **API routes and security review.** Code0 built the project and scan routes and ran a security review: ownership checks, a whitelist of editable fields, and identical 404s for other users' data. I checked those behaviours and the cascade delete.
-5. **React frontend.** Code0 built the pages and components. I checked every page in a browser. Code0 also flagged that recharts 2.x is unmaintained and that npm reports vulnerabilities in the client dependencies, which is exactly the kind of problem DepScope is meant to surface.
+What worked well: planning, tracing how a change touches the rest of the codebase, writing thorough tests, and its security review, which caught things I wouldn't have thought to check. What I still had to do myself: decide the scope and scoring rules, check the results against real behaviour, and debug the environment problems (Atlas DNS, the password encoding, the IP allowlist), which no amount of code generation would have found.
+
+### Five development activities with Code0
+
+**1. Data models and authentication**
+- **How Code0 helped:** From my description of the app, Code0 planned and wrote the four Mongoose models (User, Project, Scan, PackageCache) and the JWT auth flow: register, login, `/me` and a `protect` middleware, plus 28 auth tests. It also added hardening I hadn't asked for, such as returning the same error for an unknown email and a wrong password.
+- **What I verified myself:** That the unique index is on user + name (not name alone, which would stop two users from both having a project called "api"). I asked why scan results are embedded inside the Scan document rather than stored separately (they are always read together with their scan and never change). I ran the tests and checked by hand that duplicate emails return 409, missing tokens 401, and that the password is stored as a bcrypt hash and never returned.
+- **Outcome:** Models and auth were finished in one sitting with 37 passing tests, and I understood the reasoning behind each design choice.
+
+**2. package.json parser**
+- **How Code0 helped:** Wrote `parsePackageJson.js` (validation, prod/dev split, skip rules) and 21 unit tests from a short list of rules I gave it.
+- **What I verified myself:** The edge cases: JSON that parses but isn't an object (`[]`, `null`), files with no dependencies, non-npm sources (`git+`, `file:`, `workspace:`, URLs) being skipped with a reason, and the dependency limit being read from `.env`.
+- **Outcome:** A small, pure function that I can explain line by line, covered by 21 tests.
+
+**3. npm registry client and scoring engine**
+- **How Code0 helped:** Implemented the registry client (MongoDB cache first, `AbortSignal` timeout, batches of five with `Promise.allSettled`, scoped-name encoding) and the scoring engine (semver resolution, penalty rules, weighted A–F grade), with tests that use a mocked `fetch`.
+- **What I verified myself:** I reviewed the plan before approving it and ran the 26 scoring tests. While reading the results I noticed a gap: a version range that matches no published version was scoring a perfect 100, because nothing was being subtracted. I had it reported as an error in the next task.
+- **Outcome:** The core of the app worked and was fully unit-tested, and I caught a real scoring bug before it reached users.
+
+**4. API routes and security review**
+- **How Code0 helped:** Built the project CRUD and scan routes, the fix-first list with install commands, and the scoring fix from task 3, then ran its own security review: ownership checks on every query, a whitelist of editable fields, and identical 404s for other users' data.
+- **What I verified myself:** That another user's project returns 404, that only name, description and repo URL can be changed, and that deleting a project removes its scans. I then ran a real end-to-end scan against MongoDB Atlas and the live npm registry. A second scan of the same file dropped from about 1.9 s to 0.5 s, which confirmed the cache works.
+- **Outcome:** A secure, working API, and the full test suite passing in CI.
+
+**5. React frontend**
+- **How Code0 helped:** Built the landing page, auth pages, dashboard and project page as 6 pages and 17 small components, with plain CSS and loading, empty and error states.
+- **What I verified myself:** I clicked through the whole app on localhost (register, create a project, scan, filters, re-scan, history chart) with no console errors. Code0 flagged that recharts 2.x is unmaintained and that npm reports 4 vulnerabilities in the client. I checked this by scanning DepScope's own `client/package.json` in DepScope, which graded it C with six packages a major behind.
+- **Outcome:** A complete, responsive frontend, and a nice proof that the tool solves a real problem, since it found issues in its own code.
 
 The full log, including the Atlas connection problems I debugged myself, is in [CODE0_LOG.md](CODE0_LOG.md).
 

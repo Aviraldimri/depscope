@@ -12,7 +12,11 @@ Every feature in DepScope was planned and built through the Code0 VS Code extens
 | 6 | 12 Dec | Build the React frontend (landing page, auth, dashboard, project page with scan, fix-first list, table filters, history chart) | 6 pages, 17 small components, AuthContext and ProtectedRoute, plain CSS with variables | Built the client and checked every page in a browser with no console errors; noted Code0's warning that recharts 2.x is unmaintained and npm audit reports 4 vulnerabilities (listed under Known limitations) | Frontend done |
 | 7 | 12 Dec | Add a GitHub Actions CI workflow | .github/workflows/ci.yml: Node 20 with npm cache, server npm ci + npm test, client npm ci + build | Validated the YAML and checked each step matches the local commands | CI done |
 
-## Problems I debugged myself (not Code0)
+## Fixed by hand (outside Code0)
+
+- **Fix-first list showing packages with nothing to upgrade**: while scanning DepScope's own server I noticed `bcryptjs` in the fix-first list with an `npm install bcryptjs@latest` command, even though it was already on its latest version and had only lost points for its age. I changed the filter on both the server (`scanController.js`) and the client (`utils/fixFirst.js`) to keep only packages with a newer version or that are deprecated, hid the command when there's nothing newer to install, and added a test for it.
+
+## Environment problems I ran into (outside Code0)
 
 - **`querySrv ECONNREFUSED`** when connecting to MongoDB Atlas: the ISP's DNS refused SRV lookups from Node on Windows. Fixed by pointing Node at public DNS servers in `server.js` (configurable with `DNS_SERVERS`).
 - **`bad auth` / `querySrv ENOTFOUND _mongodb._tcp.12345`**: the database password contained `@`, which splits a connection string. Fixed by URL-encoding it (`@` → `%40`).

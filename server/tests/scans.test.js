@@ -187,6 +187,27 @@ describe('POST /api/projects/:id/scans', () => {
     expect(res.body.fixFirst.map((f) => f.name)).toEqual(['pkg2', 'pkg3', 'pkg4', 'pkg5', 'pkg6']);
   });
 
+  it('leaves up-to-date packages out of fix-first and gives deprecated ones no command', async () => {
+    const twoYearsAgo = new Date(Date.now() - 800 * DAY_MS);
+    useFakeRegistry({
+      // On its latest version, only penalised for being old: nothing to install.
+      oldbutlatest: { ...makeInfo('3.0.0', ['3.0.0']), lastPublishAt: twoYearsAgo },
+      // Deprecated and already on its latest version: needs replacing, not upgrading.
+      abandoned: { ...makeInfo('2.0.0', ['2.0.0']), deprecated: true, deprecationMessage: 'Use something else' },
+      // A normal upgrade.
+      behind: makeInfo('2.0.0', ['1.0.0', '2.0.0']),
+    });
+
+    const res = await scan(aliceToken, project._id, {
+      dependencies: { oldbutlatest: '^3.0.0', abandoned: '^2.0.0', behind: '^1.0.0' },
+    });
+
+    const names = res.body.fixFirst.map((f) => f.name);
+    expect(names).toEqual(['abandoned', 'behind']);
+    expect(res.body.fixFirst[0].command).toBeNull();
+    expect(res.body.fixFirst[1].command).toBe('npm install behind@latest');
+  });
+
   it('returns 400 when packageJson is missing', async () => {
     const res = await request(app).post(`/api/projects/${project._id}/scans`).set(auth(aliceToken)).send({});
 
