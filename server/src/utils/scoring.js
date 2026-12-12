@@ -84,6 +84,24 @@ function getRangePenalty(range) {
 // "now" can be passed in so tests don't depend on today's date.
 function scoreDependency(dep, info, now = new Date()) {
   const resolvedVersion = getResolvedVersion(dep.declaredRange, info);
+
+  // The range matches no published version (e.g. "^99.0.0"), so `npm install` would fail.
+  // We can't score it: report an error row with no score, like a failed registry lookup.
+  if (!resolvedVersion) {
+    return {
+      ...dep,
+      resolvedVersion: null,
+      latestVersion: info.latestVersion,
+      updateType: 'unknown',
+      lastPublishAt: info.lastPublishAt,
+      deprecated: info.deprecated,
+      deprecationMessage: info.deprecationMessage,
+      score: null,
+      status: 'error',
+      error: 'No published version matches this range',
+    };
+  }
+
   const updateType = getUpdateType(resolvedVersion, info.latestVersion);
 
   let score = 100;

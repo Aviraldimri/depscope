@@ -97,12 +97,14 @@ describe('scoreDependency', () => {
     expect(scoreDependency(makeDep('^1.0.0'), info, NOW).score).toBe(0);
   });
 
-  it('marks the update type unknown when no published version matches the range', () => {
+  it('returns an error row with no score when no published version matches the range', () => {
     const row = scoreDependency(makeDep('^99.0.0'), makeInfo(), NOW);
 
     expect(row.resolvedVersion).toBeNull();
     expect(row.updateType).toBe('unknown');
-    expect(row.score).toBe(100);
+    expect(row.status).toBe('error');
+    expect(row.error).toBe('No published version matches this range');
+    expect(row.score).toBeNull();
   });
 
   it('returns the full result row', () => {
