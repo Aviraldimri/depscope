@@ -9,7 +9,7 @@ Repositories: aviraldimri/depscope
 - [x] Landing, login and register pages
 - [x] Dashboard with project CRUD
 - [x] Project page: scan, results, table, history chart
-- [ ] Build and verify
+- [x] Build and verify
 
 ---
 
