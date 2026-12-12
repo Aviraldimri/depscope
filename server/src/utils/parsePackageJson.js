@@ -13,6 +13,17 @@ const SKIP_RULES = [
   { prefix: 'http', reason: 'URL dependency' },
 ];
 
+// npm's rules for a package name: at most 214 characters, an optional "@scope/" prefix, then
+// letters, digits, "-", ".", "_" or "~", not starting with "." or "_". Uppercase is allowed
+// because some old packages (e.g. "JSONStream") have it. Checking this stops names like
+// "x/../../other" or "pkg?a=1" being sent to the registry or shown in an install command.
+const MAX_NAME_LENGTH = 214;
+const VALID_NAME = /^(?:@[a-z0-9-~][a-z0-9-._~]*\/)?[a-z0-9-~][a-z0-9-._~]*$/i;
+
+function isValidPackageName(name) {
+  return name.length <= MAX_NAME_LENGTH && VALID_NAME.test(name);
+}
+
 // Turns the text into an object, or throws a 400 if it isn't a JSON object.
 function readJson(text) {
   let data;
@@ -56,7 +67,7 @@ function toDependencyList(deps = {}, type) {
   const list = [];
   for (const [name, range] of Object.entries(deps)) {
     const declaredRange = String(range);
-    const reason = getSkipReason(declaredRange);
+    const reason = isValidPackageName(name) ? getSkipReason(declaredRange) : 'Invalid package name';
     list.push({
       name,
       type,

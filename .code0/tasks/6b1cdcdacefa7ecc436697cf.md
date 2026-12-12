@@ -9,7 +9,7 @@ Repositories: aviraldimri/depscope
 - [x] Project controller and routes
 - [x] Scan controller and routes
 - [x] Tests
-- [ ] Security review
+- [x] Security review
 
 ---
 

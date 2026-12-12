@@ -20,12 +20,14 @@ const projectSchema = new mongoose.Schema(
       type: String,
       trim: true,
       default: '',
+      maxlength: [1000, 'Description must be at most 1000 characters'],
     },
     // Optional, but if given it must be a web link: blocks javascript:, file: etc.
     // from ever being rendered as a clickable href in the client.
     repoUrl: {
       type: String,
       trim: true,
+      maxlength: [2048, 'Repository URL must be at most 2048 characters'],
       match: [/^https?:\/\/\S+$/i, 'Repository URL must start with http:// or https://'],
     },
   },

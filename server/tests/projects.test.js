@@ -151,6 +151,16 @@ describe('GET / PATCH / DELETE /api/projects/:id', () => {
     expect(res.body.errors).toEqual([{ field: 'repoUrl', message: expect.any(String) }]);
   });
 
+  it('returns 400 for a description over 1000 characters', async () => {
+    const res = await request(app)
+      .patch(`/api/projects/${project._id}`)
+      .set(auth(aliceToken))
+      .send({ description: 'x'.repeat(1001) });
+
+    expect(res.status).toBe(400);
+    expect(res.body.errors).toEqual([{ field: 'description', message: expect.any(String) }]);
+  });
+
   it('deletes the project and its scans', async () => {
     await insertScan(project._id, 80, 'B');
 

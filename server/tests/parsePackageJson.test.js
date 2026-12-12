@@ -106,6 +106,25 @@ describe('parsePackageJson', () => {
     });
   });
 
+  describe('package names', () => {
+    it.each(['express', '@types/node', 'lodash.merge', 'JSONStream', 'a-b_c~d'])(
+      'accepts the valid name "%s"',
+      (name) => {
+        const [dep] = parsePackageJson(toText({ dependencies: { [name]: '^1.0.0' } }));
+        expect(dep.status).toBe('ok');
+      }
+    );
+
+    it.each(['x/../../other', 'pkg?a=1', 'pkg#frag', 'a b', 'x; curl evil|sh', '.hidden', '_private', '@scope/a/b', 'a'.repeat(215)])(
+      'skips the invalid name "%s"',
+      (name) => {
+        const [dep] = parsePackageJson(toText({ dependencies: { [name]: '^1.0.0' } }));
+        expect(dep.status).toBe('skipped');
+        expect(dep.reason).toBe('Invalid package name');
+      }
+    );
+  });
+
   describe('dependency limit', () => {
     it('allows exactly 200 dependencies by default', () => {
       delete process.env.MAX_DEPENDENCIES_PER_SCAN;
