@@ -7,7 +7,7 @@ Repositories: aviraldimri/depscope
 
 - [x] Scoring fix for unmatched ranges
 - [x] Project controller and routes
-- [ ] Scan controller and routes
+- [x] Scan controller and routes
 - [ ] Tests
 - [ ] Security review
 
