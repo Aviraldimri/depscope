@@ -16,6 +16,8 @@ const packageCacheSchema = new mongoose.Schema({
   versions: { type: [String], default: [] },
   lastPublishAt: { type: Date, default: null },
   deprecated: { type: Boolean, default: false },
+  // npm's explanation for the deprecation (e.g. "use X instead"); null if not deprecated.
+  deprecationMessage: { type: String, default: null },
   // When the data was fetched from the registry. MongoDB's TTL monitor deletes the document
   // once fetchedAt is older than CACHE_TTL_SECONDS, so the next scan refetches fresh data
   // without any cleanup code of ours. Refreshing an entry must reset fetchedAt.

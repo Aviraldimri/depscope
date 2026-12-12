@@ -27,6 +27,8 @@ const dependencySchema = new mongoose.Schema(
     },
     lastPublishAt: { type: Date, default: null },
     deprecated: { type: Boolean, default: false },
+    // npm's explanation for the deprecation, shown to the user; null if not deprecated.
+    deprecationMessage: { type: String, default: null },
     // null for skipped/errored deps so they don't drag the average down as a fake 0.
     score: { ...scoreField, default: null },
     // ok = checked; skipped = not on npm (git+, file:, workspace:); error = registry failed.
